@@ -1,0 +1,3 @@
+plugins:
+  searx.plugins.archive_collector.ArchiveCollectorPlugin:
+    active: true

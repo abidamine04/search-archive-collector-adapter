@@ -1,0 +1,65 @@
+services:
+  searxng:
+    environment:
+      ARCHIVE_COLLECTOR_URL: http://search-archive-collector:8091/ingest-results
+      COLLECTOR_API_KEY: ${COLLECTOR_API_KEY}
+    volumes:
+      - ./searxng/plugins/archive_collector.py:/usr/local/searxng/searx/plugins/archive_collector.py:ro
+
+  search-archive-collector:
+    build:
+      context: ./search-archive-collector
+      dockerfile: Dockerfile
+    container_name: agent-search-archive-collector
+    depends_on:
+      searxng:
+        condition: service_started
+      valkey:
+        condition: service_started
+      search-archive-adapter:
+        condition: service_healthy
+      search-browser-renderer:
+        condition: service_healthy
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      SEARXNG_URL: http://searxng:8080
+      ARCHIVE_ADAPTER_URL: http://search-archive-adapter:8090
+      ARCHIVE_API_KEY: ${ARCHIVE_API_KEY}
+      RENDERER_URL: http://search-browser-renderer:8092
+      RENDERER_API_KEY: ${RENDERER_API_KEY}
+      COLLECTOR_MIN_DIRECT_CONTENT_CHARS: "250"
+      COLLECTOR_API_KEY: ${COLLECTOR_API_KEY}
+      VALKEY_URL: valkey://valkey:6379/1
+      COLLECTOR_SEARCH_TIMEOUT: "20"
+      COLLECTOR_FETCH_TIMEOUT: "20"
+      COLLECTOR_MAX_RESULTS: "20"
+      COLLECTOR_MAX_CONCURRENCY: "4"
+      COLLECTOR_MAX_RESPONSE_BYTES: "2000000"
+      COLLECTOR_MAX_CONTENT_CHARS: "200000"
+      COLLECTOR_DEDUP_TTL: "86400"
+      COLLECTOR_DOMAIN_DELAY: "2"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/health', timeout=5)
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - agent-core
+    ports:
+      - "192.168.90.129:8091:8091"
+    mem_limit: 512m
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
